@@ -1,0 +1,29 @@
+version: 2
+
+models:
+  - name: placas_citadas
+    description: |
+      **Descrição**: Tabela que contém placas citadas em denuncias do Disque Denúncia.
+      A extração é feita utilizando Regex e, portanto, para se certificar da citação, é preciso
+      verificar o relato.
+      **Frequência de atualização**: A cada minuto
+      **Cobertura temporal**: Janeiro de  2019
+      **Publicado por**: Jorge Mendes
+      **Publicado por (email)**: jorge.mendes@prefeitura.rio
+    columns:
+      - name: placa
+        description: "Placa citada na denúncia"
+
+      - name: id_denuncia
+        description: "ID único da denúncia no banco de dados."
+
+      - name: numero_denuncia
+        description: "Número interno da denúncia gerado pelo sistema."
+
+      - name: data_denuncia
+        description: "Data e hora da denúncia registrada no formato DATETIME GTM-3."
+
+      - name: trecho_original
+        description: "Placa do modo como aparece no relato"
+      
+     
