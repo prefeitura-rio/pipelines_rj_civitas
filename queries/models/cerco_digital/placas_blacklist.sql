@@ -10,6 +10,25 @@
 }}
 
 WITH
+--BASE
+  leituras AS (
+    SELECT
+      placa,
+      empresa,
+      datahora,
+      id_ponto_coleta,
+      camera_numero,
+      camera_latitude,
+      camera_longitude
+    FROM {{ ref('vw_all_readings_pre_filter') }}
+    WHERE
+      REGEXP_CONTAINS(placa, r'^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$')
+      AND datahora >= TIMESTAMP_SUB(
+        TIMESTAMP(CURRENT_DATE('America/Sao_Paulo')), INTERVAL 30 DAY)
+  ),
+
+
+  --SUSPEITAS DE CLONE EXCESSIVAS
   leituras_pares AS (
     SELECT
       placa,
@@ -38,11 +57,7 @@ WITH
         OVER (
           PARTITION BY placa ORDER BY datahora, id_ponto_coleta, camera_numero
         ) AS longitude_anterior
-    FROM {{ ref('vw_all_readings_pre_filter') }}
-    WHERE
-      REGEXP_CONTAINS(placa, r'^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$')
-      AND datahora >= TIMESTAMP_SUB(
-        TIMESTAMP(CURRENT_DATE('America/Sao_Paulo')), INTERVAL 30 DAY)
+    FROM leituras
   ),
   pares_consecutivos AS (
     SELECT
@@ -107,7 +122,121 @@ WITH
     FROM pares_suspeitos
     GROUP BY placa
     HAVING pares_suspeitos >= 500
-  )
+  ),
+
+
+--LEITURAS EM APENAS UMA FONTE
+pontos_elegiveis AS (
+  SELECT
+    a.id_ponto_coleta,
+    COUNT(DISTINCT b.id_ponto_coleta) AS vizinhos
+  FROM `rj-civitas.cerco_digital.ponto_coleta_lpr` a
+  LEFT JOIN `rj-civitas.cerco_digital.ponto_coleta_lpr` b
+  ON ST_DWITHIN(
+        ST_GEOGPOINT(a.longitude, a.latitude),
+        ST_GEOGPOINT(b.longitude, b.latitude),
+        200
+      ) 
+      AND a.id_ponto_coleta != b.id_ponto_coleta
+      AND a.origem_equipamento != b.origem_equipamento
+  GROUP BY a.id_ponto_coleta
+  HAVING vizinhos > 1
+),
+
+leituras_agrupadas_ponto_coleta AS (
+  SELECT
+    a.placa,
+    a.empresa,
+    a.id_ponto_coleta,
+    a.camera_latitude,
+    a.camera_longitude,
+    COUNT(*) AS qtd_leituras
+  FROM leituras a
+  JOIN pontos_elegiveis b
+  ON a.id_ponto_coleta = b.id_ponto_coleta
+  WHERE empresa != 'GABRIEL' --Possui câmeras em áreas pouco capilarizadas
+  GROUP BY
+    placa,
+    empresa,
+    id_ponto_coleta,
+    camera_latitude,
+    camera_longitude
+),
+
+estatisticas_pontos as (
+SELECT
+  *,
+  COUNT(DISTINCT id_ponto_coleta) OVER(PARTITION BY placa) as pontos_coleta,
+  SUM(qtd_leituras) OVER (
+    PARTITION BY placa, id_ponto_coleta
+  ) AS leituras_ponto,
+  SUM(qtd_leituras) OVER (
+    PARTITION BY placa, empresa
+  ) AS leituras_empresa,
+  SUM(qtd_leituras) OVER (
+    PARTITION BY placa
+  ) AS total_leituras
+FROM leituras_agrupadas_ponto_coleta
+),
+
+placas_elegiveis AS (
+  SELECT DISTINCT
+    placa,
+    empresa,
+    leituras_empresa,
+    total_leituras,
+    pontos_coleta
+  FROM estatisticas_pontos
+  WHERE total_leituras >= 1000 AND leituras_empresa / total_leituras >= 0.99
+),
+
+vizinhos_por_ponto AS (
+  SELECT
+    elegivel.placa,
+    elegivel.empresa,
+    vizinho.id_ponto_coleta AS ponto_vizinho,
+    MAX(vizinho.leituras_ponto) AS leituras_vizinho
+  FROM placas_elegiveis AS elegivel
+  INNER JOIN estatisticas_pontos AS origem
+    ON origem.placa = elegivel.placa
+    AND origem.empresa = elegivel.empresa
+  INNER JOIN estatisticas_pontos AS vizinho
+    ON vizinho.placa = origem.placa
+    AND vizinho.empresa != origem.empresa
+    AND ST_DWITHIN(
+      ST_GEOGPOINT(origem.camera_longitude, origem.camera_latitude),
+      ST_GEOGPOINT(vizinho.camera_longitude, vizinho.camera_latitude),
+      200
+    )
+  GROUP BY
+    elegivel.placa,
+    elegivel.empresa,
+    ponto_vizinho
+),
+
+totais_vizinhos AS (
+  SELECT
+    placa,
+    empresa,
+    SUM(leituras_vizinho) AS leituras_vizinhos
+  FROM vizinhos_por_ponto
+  GROUP BY placa, empresa
+)
+
+
+
+SELECT
+  elegivel.placa,
+  'automática' AS tipo_insercao,
+  CURRENT_DATE() AS data_insercao
+FROM placas_elegiveis AS elegivel
+LEFT JOIN totais_vizinhos AS vizinhos
+  ON vizinhos.placa = elegivel.placa
+  AND vizinhos.empresa = elegivel.empresa
+WHERE COALESCE(leituras_vizinhos, 0) = 0 AND pontos_coleta >= 15
+
+UNION DISTINCT
+
 SELECT
   placa,
   'automática' AS tipo_insercao,
