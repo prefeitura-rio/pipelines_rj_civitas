@@ -21,7 +21,7 @@
     {%- if execute and results and results.columns[0][0] is not none -%}
         {%- set max_date = results.columns[0][0] -%}
     {%- else -%}
-        {%- set max_date = 'ERRO_INCREMENTAL_DADOS_INVALIDOS' -%}
+        {%- set max_date = '2026-07-31' -%}
 
     {%- endif -%}
 {% endif %}
@@ -44,7 +44,7 @@ WITH leituras_validas AS (
     {% else %}
     datahora >= TIMESTAMP('2026-08-01 03:00:00')
     {% endif %}
-    AND datahora < TIMESTAMP(CURRENT_DATE(), 'America/Sao_Paulo')
+    AND datahora < TIMESTAMP(CURRENT_DATE('America/Sao_Paulo'), 'America/Sao_Paulo')
     AND REGEXP_CONTAINS(placa, r'^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$')
 ),
 
@@ -60,7 +60,7 @@ WHERE
     {% else %}
     datahora >= TIMESTAMP('2026-08-01 03:00:00') --Início da integração com dados PRF
     {% endif %}
-    AND datahora < TIMESTAMP(CURRENT_DATE(), 'America/Sao_Paulo')
+    AND datahora < TIMESTAMP(CURRENT_DATE('America/Sao_Paulo'), 'America/Sao_Paulo')
 ),
 
 erro_ocr_civitas_agrupado AS (
@@ -120,8 +120,6 @@ pares_consecutivos AS (
     ponto_posterior,
     camera_anterior,
     camera_posterior,
-    ST_GEOGPOINT(longitude_anterior, latitude_anterior) AS geolocation_anterior,
-    ST_GEOGPOINT(longitude_posterior, latitude_posterior) AS geolocation_posterior,
     SAFE_DIVIDE(
       ST_DISTANCE(
         ST_GEOGPOINT(longitude_anterior, latitude_anterior),
@@ -140,7 +138,6 @@ pares_consecutivos AS (
 
 pares_suspeitos AS (
 SELECT
-  CONCAT(placa, ponto_anterior, ponto_posterior, CAST(datahora_anterior AS STRING), CAST(datahora_posterior AS STRING)) AS id,
   placa,
   DATE(datahora_posterior, 'America/Sao_Paulo') AS data_dia,
   datahora_anterior,
@@ -149,8 +146,6 @@ SELECT
   ponto_posterior,
   camera_anterior,
   camera_posterior,
-  geolocation_anterior,
-  geolocation_posterior,
   distancia_km,
   delta_horas,
   SAFE_DIVIDE(distancia_km, delta_horas) AS velocidade_implicita_kmh
@@ -221,7 +216,6 @@ SELECT
 FROM pontos_separados GROUP BY data_dia, ponto
 HAVING registros >= 20 AND
 (distancia_maxima > 10 OR velocidade_maxima > 150)
-ORDER BY registros DESC
 ),
 
 pares_contagem AS (
@@ -258,7 +252,7 @@ SELECT
   dependente.ponto AS dependente, 
   dependente.registros AS dependente_registros
 FROM unnested dependente
-LEFT JOIN unnested nucleo
+INNER JOIN unnested nucleo
 ON nucleo.ponto = dependente.par 
 AND nucleo.par = dependente.ponto
 AND dependente.data_dia = nucleo.data_dia
@@ -282,14 +276,7 @@ cameras_clones_excessivos AS (
   SELECT  
   c.data_dia,
   a.codigo_equipamento,
-  a.codigo_ponto_coleta,
   b.id_ponto_coleta,
-  a.local,
-  a.sentido,
-  a.bairro,
-  a.latitude,
-  a.longitude,
-  a.origem_equipamento,
   c.pares_suspeitos
 FROM `rj-civitas.cerco_digital.equipamento` a
 JOIN `rj-civitas.cerco_digital.ponto_coleta_lpr` b
@@ -318,12 +305,9 @@ latencia_base AS (
 
 latencia_agrupado AS (
   SELECT
-    MIN(TIMESTAMP_DIFF(datahora_captura, datahora, MINUTE))
-      latencia_minima_camera,
     APPROX_QUANTILES(TIMESTAMP_DIFF(datahora_captura, datahora, MINUTE), 100)[
       OFFSET(50)]
       latencia_mediana_camera,
-    COUNT(*) AS deteccoes,
     latencia_p75_empresa,
     camera_numero,
     id_ponto_coleta,
@@ -335,21 +319,28 @@ latencia_agrupado AS (
 
 cameras_latencia_excessiva AS (
 SELECT
-  deteccoes,
   data_dia,
   camera_numero AS codigo_equipamento,
   id_ponto_coleta,
   empresa,
   latencia_mediana_camera,
   latencia_p75_empresa,
-  latencia_mediana_camera - latencia_p75_empresa AS diferenca_latencia,
-  SUM(deteccoes) OVER (PARTITION BY data_dia, empresa) AS deteccoes_empresa_dia,
-  SUM(deteccoes) OVER (PARTITION BY data_dia) AS deteccoes_dia
+  latencia_mediana_camera - latencia_p75_empresa AS diferenca_latencia
 FROM latencia_agrupado
 WHERE
   ( latencia_mediana_camera - latencia_p75_empresa > 10
       AND latencia_mediana_camera > latencia_p75_empresa * 120 / 100) 
   OR latencia_mediana_camera < -5
+),
+
+contagem_leituras AS (
+  SELECT
+    DATE(datahora, 'America/Sao_Paulo') AS data_dia,
+    camera_numero AS codigo_equipamento,
+    id_ponto_coleta,
+    COUNT(*) AS leituras_dia
+  FROM leituras_validas
+  GROUP BY data_dia, codigo_equipamento, id_ponto_coleta
 ),
 
 uniao_razoes AS (
@@ -359,8 +350,8 @@ SELECT
   id_ponto_coleta,
   'Cobertura PRF baixa' AS razao,
   prct_dados_prf_ausentes,
-  0 AS diferenca_latencia,
-  0 AS deteccoes_suspeitas_clonagem
+  NULL AS diferenca_latencia,
+  NULL AS deteccoes_suspeitas_clonagem
 FROM erro_ocr_civitas_final
 
 UNION ALL
@@ -370,22 +361,27 @@ SELECT
   codigo_equipamento,
   id_ponto_coleta,
   'Latência' AS razao,
-  0 AS prct_dados_prf_ausentes,
+  NULL AS prct_dados_prf_ausentes,
   diferenca_latencia,
-  0 AS deteccoes_suspeitas_clonagem
+  NULL AS deteccoes_suspeitas_clonagem
 FROM cameras_latencia_excessiva
 
 UNION ALL
 
 SELECT
-  data_dia,
-  codigo_equipamento,
-  id_ponto_coleta,
+  a.data_dia,
+  a.codigo_equipamento,
+  a.id_ponto_coleta,
   'Pares suspeitos de clonagem' AS razao,
-  0 AS prct_dados_prf_ausentes,
-  0 AS diferenca_latencia,
-  pares_suspeitos AS deteccoes_suspeitas_clonagem
-FROM cameras_clones_excessivos
+  NULL AS prct_dados_prf_ausentes,
+  NULL AS diferenca_latencia,
+  a.pares_suspeitos AS deteccoes_suspeitas_clonagem
+FROM cameras_clones_excessivos a
+JOIN contagem_leituras b
+  ON a.data_dia = b.data_dia
+  AND a.codigo_equipamento = b.codigo_equipamento
+  AND a.id_ponto_coleta = b.id_ponto_coleta
+WHERE SAFE_DIVIDE(a.pares_suspeitos, b.leituras_dia) > 0.01
 ),
 
 final AS (
@@ -406,13 +402,12 @@ SELECT
   a.codigo_equipamento,
   a.id_ponto_coleta,
   a.razao,
-  IF(a.prct_dados_prf_ausentes = 0, NULL, a.prct_dados_prf_ausentes) AS prct_dados_prf_ausentes,
-  IF(a.diferenca_latencia_minutos = 0, NULL, a.diferenca_latencia_minutos) AS diferenca_latencia_minutos,
-  IF(a.deteccoes_suspeitas_clonagem = 0, NULL, a.deteccoes_suspeitas_clonagem) AS deteccoes_suspeitas_clonagem,
-  COUNT(b.placa) AS leituras_dia
+  a.prct_dados_prf_ausentes,
+  a.diferenca_latencia_minutos,
+  a.deteccoes_suspeitas_clonagem,
+  COALESCE(b.leituras_dia, 0) AS leituras_dia
 FROM final a
-LEFT JOIN leituras_validas b
-ON a.codigo_equipamento = b.camera_numero
+LEFT JOIN contagem_leituras b
+  ON a.codigo_equipamento = b.codigo_equipamento
   AND a.id_ponto_coleta = b.id_ponto_coleta
-  AND a.data_dia = DATE(b.datahora, 'America/Sao_Paulo')
-GROUP BY ALL
+  AND a.data_dia = b.data_dia
