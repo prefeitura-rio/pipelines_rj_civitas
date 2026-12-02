@@ -2,23 +2,17 @@
     config(
         materialized='incremental',
         incremental_strategy='merge',
+        on_schema_change='append_new_columns',
         unique_key=['placa', 'id_denuncia'],
-        partition_by={
-            "field": "data_denuncia",
-            "data_type": "datetime",
-            "granularity": "month",
-        },
         cluster_by = ["placa"]
     )
 }}
 
 WITH
   {% if is_incremental() %}
-  max_data_denuncia AS (
-  SELECT
-    MAX(data_denuncia) AS max_datahora
-  FROM
-    {{ this }}
+  max_timestamp AS (
+    SELECT MAX(timestamp_insercao) AS max_timestamp_insercao
+    FROM {{ this }}
   ),
   {% endif %}
 
@@ -27,12 +21,19 @@ WITH
       id_denuncia,
       numero_denuncia,
       data_denuncia,
+      timestamp_insercao,
       relato,
       UPPER(relato) AS relato_maiusculo
     FROM {{ ref('denuncias') }}
     WHERE relato IS NOT NULL
     {% if is_incremental() %}
-    AND data_denuncia >= (SELECT max_datahora FROM max_data_denuncia)
+    AND (
+      timestamp_insercao IS NULL
+      OR timestamp_insercao >= COALESCE(
+        (SELECT max_timestamp_insercao FROM max_timestamp),
+        DATETIME '1900-01-01 00:00:00'
+      )
+    )
     {% endif %}
   ),
   candidatos AS (
@@ -125,6 +126,7 @@ WITH
       id_denuncia,
       numero_denuncia,
       data_denuncia,
+      timestamp_insercao,
       relato,
       CONCAT(
         SUBSTR(placa_sem_separador, 1, 3),
@@ -146,6 +148,7 @@ SELECT
   id_denuncia,
   numero_denuncia,
   data_denuncia,
+  timestamp_insercao,
   candidato AS trecho_original
 FROM normalizados
 

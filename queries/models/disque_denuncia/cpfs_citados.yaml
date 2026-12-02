@@ -22,3 +22,6 @@ models:
 
       - name: data_denuncia
         description: "Data e hora da denúncia registrada no formato DATETIME GTM-3."
+
+      - name: timestamp_insercao
+        description: "Data e hora de inserção da versão da denúncia utilizada na extração."

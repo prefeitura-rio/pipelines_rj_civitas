@@ -25,5 +25,6 @@ models:
 
       - name: trecho_original
         description: "Placa do modo como aparece no relato"
-      
-     
+
+      - name: timestamp_insercao
+        description: "Data e hora de inserção da versão da denúncia utilizada na extração."
