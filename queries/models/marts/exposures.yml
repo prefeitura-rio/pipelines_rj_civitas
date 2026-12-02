@@ -30,11 +30,8 @@ exposures:
     depends_on:
       - ref('app_painel_indicador__resumo')
       - ref('app_painel_indicador__ticket_resposta')
-      - ref('app_painel_indicador__equipe_status')
       - ref('app_painel_indicador__equipe_desempenho')
       - ref('app_painel_indicador__ticket_acompanhamento')
-      - ref('app_painel_indicador__equipe_servico_categoria')
-      - ref('app_painel_indicador__equipe_operacional')
       - ref('app_painel_indicador__demandante')
       - ref('vw_all_readings')
       - source('cerco_digital_alerta', 'vw_total_alertas_enviados')
