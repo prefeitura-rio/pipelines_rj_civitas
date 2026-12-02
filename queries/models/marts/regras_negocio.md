@@ -79,11 +79,15 @@ ticket concluído no período, atribuído à equipe que o finalizou.
 {% enddocs %}
 
 {% docs regra_painel_ticket_resposta %}
-Os períodos são os **últimos 28 dias até hoje** (Atual) e os 28 dias anteriores (Anterior), com
+Os períodos são os **últimos 30 dias até hoje** (Atual) e os 30 dias anteriores (Anterior), com
 "hoje" no fuso America/Sao_Paulo. A duração é a variável `painel_resposta_periodo_dias`.
+Os tipos de ticket de `painel_ticket_tipos_excluidos` ficam de fora.
 
 - **Volume** (tickets, abertos e concluídos): tickets criados no período, pelo dia de criação em
-  America/Sao_Paulo.
+  America/Sao_Paulo. Aberto é o ticket sem data de conclusão.
+- **Demandas em aberto por status**: Em revisão = `Aguardando revisao adjunto` e
+  `Aguardando revisao administrativo`; Pendentes = `Pendente`. `Bloqueado` e `Restrito` não
+  aparecem no painel.
 - **Resolução e SLA**: mesmas regras do resumo do dashboard de SLA da civitas-api
   (`ticket_dashboard_sla_service.py`), inclusive o dia de criação em **UTC**, mantido de propósito
   para os números serem iguais aos da API. A correção para America/Sao_Paulo está pendente nos
@@ -93,9 +97,17 @@ Os períodos são os **últimos 28 dias até hoje** (Atual) e os 28 dias anterio
   - SLA cumprido: serviços concluídos (com conclusão posterior à criação) cujo tempo entre
     criação e conclusão, em dias, é menor ou igual ao prazo de SLA do ticket
     (`regra_ticket_sla`), dividido pelo total desses serviços.
+- **Prazo das demandas em aberto**: cada serviço é medido contra o próprio prazo (`sla_dias`, ver
+  `regra_ticket_servico`), da criação do serviço até a conclusão do serviço ou, sem ela, até agora.
+  Uma demanda em aberto (Em revisão ou Pendentes) está **atrasada se algum serviço estiver
+  atrasado**.
+  - Em aberto no prazo / atrasadas: demandas em aberto sem / com algum serviço atrasado. Demandas
+    sem serviço não têm prazo e contam como no prazo, para o total bater com as demandas em aberto.
+  - Atraso médio: média, entre as demandas em aberto atrasadas, do atraso em horas do serviço
+    mais atrasado de cada uma.
 
 Os percentuais e médias não são arredondados: o arredondamento para exibição é feito pelo
-painel, igual ao da civitas-api.
+painel.
 {% enddocs %}
 
 {% docs regra_painel_demandante %}

@@ -3,9 +3,10 @@ version: 2
 models:
   - name: app_painel_indicador__ticket_resposta
     description: |
-      Indicadores da tela de respostas de chamados do painel: volume, resolução e SLA dos tickets
-      criados nos últimos 28 dias (período atual, até hoje) e nos 28 dias anteriores.
-      Uma linha por período.
+      Indicadores das telas de respostas de chamados e de eficiência no atendimento do painel:
+      volume, demandas em aberto por status, resolução e SLA dos tickets criados nos últimos
+      30 dias (período atual, até hoje) e nos 30 dias anteriores. Uma linha por período.
+      Desconsidera os tipos de ticket da variável `painel_ticket_tipos_excluidos`.
 
       {{ doc("regra_painel_ticket_resposta") }}
 
@@ -24,7 +25,7 @@ models:
             value: 2
     columns:
       - name: periodo_tipo
-        description: "Período: Atual (últimos 28 dias, até hoje) ou Anterior (os 28 dias antes do atual)."
+        description: "Período: Atual (últimos 30 dias, até hoje) ou Anterior (os 30 dias antes do atual)."
         data_tests:
           - not_null
           - accepted_values:
@@ -39,11 +40,19 @@ models:
         data_tests:
           - not_null
       - name: ticket_aberto_quantidade
-        description: "Desses tickets, os ainda em aberto."
+        description: "Desses tickets, os ainda em aberto (sem data de conclusão)."
         data_tests:
           - not_null
       - name: ticket_concluido_quantidade
         description: "Desses tickets, os já concluídos."
+        data_tests:
+          - not_null
+      - name: ticket_aberto_revisao_quantidade
+        description: "Tickets em aberto com status Aguardando revisao adjunto ou Aguardando revisao administrativo (tela: Em revisão)."
+        data_tests:
+          - not_null
+      - name: ticket_aberto_pendente_quantidade
+        description: "Tickets em aberto com status Pendente (tela: Pendentes)."
         data_tests:
           - not_null
       - name: resolucao_taxa
@@ -52,3 +61,13 @@ models:
         description: "Tempo médio, em dias, entre criação e conclusão dos tickets concluídos criados no período (dia em UTC). Nulo sem tickets concluídos. Valor sem arredondamento."
       - name: sla_cumprido_percentual
         description: "Percentual (0 a 100) de serviços concluídos dentro do prazo de SLA do ticket, entre os serviços concluídos de tickets criados no período (dia em UTC). Nulo sem serviços concluídos. Valor sem arredondamento."
+      - name: ticket_aberto_no_prazo_quantidade
+        description: "Tickets em aberto (Em revisão ou Pendentes) com todos os serviços dentro do prazo, ou sem serviço (sem prazo a cumprir). Somado com ticket_aberto_atrasado_quantidade, dá o total de demandas em aberto exibidas."
+        data_tests:
+          - not_null
+      - name: ticket_aberto_atrasado_quantidade
+        description: "Tickets em aberto (Em revisão ou Pendentes) com ao menos um serviço fora do prazo."
+        data_tests:
+          - not_null
+      - name: ticket_aberto_atraso_medio_horas
+        description: "Média, entre os tickets em aberto atrasados, do atraso em horas do serviço mais atrasado de cada ticket. Nulo sem tickets atrasados. Valor sem arredondamento."

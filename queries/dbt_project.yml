@@ -129,7 +129,7 @@ vars:
     - "a6f4c868-0dfb-4d9d-8fbf-21c2454a5fee"  # Levantamento Prévio
     - "0a38546a-ee1e-48ac-bcf9-481e489bcc73"  # Requisição Restrita
   painel_desempenho_tolerancia: 0.1
-  painel_resposta_periodo_dias: 28
+  painel_resposta_periodo_dias: 30
   painel_ticket_civitas_inicio_data: "2026-08-01"
 
 flags:
