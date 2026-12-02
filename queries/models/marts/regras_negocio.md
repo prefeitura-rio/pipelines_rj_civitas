@@ -110,6 +110,16 @@ Os percentuais e médias não são arredondados: o arredondamento para exibiçã
 painel.
 {% enddocs %}
 
+{% docs regra_painel_servico_categoria %}
+Serviços por categoria (Imagem, Relatório, Cerco Eletrônico, Outros) dos tickets **ativos** em
+algum momento do período: criados antes do fim e ainda abertos ou concluídos depois do início.
+Mostra o que as equipes tiveram para trabalhar no período, não só o que foi aberto.
+
+- Conta **serviços**, não tickets: um ticket com dois serviços da mesma categoria conta dois.
+- Todas as equipes, sem filtro de equipe operacional.
+- Os tipos de ticket de `painel_ticket_tipos_excluidos` ficam de fora.
+{% enddocs %}
+
 {% docs regra_painel_demandante %}
 O **demandante** de uma demanda é:
 

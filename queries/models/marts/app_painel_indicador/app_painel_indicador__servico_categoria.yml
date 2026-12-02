@@ -1,0 +1,57 @@
+version: 2
+
+models:
+  - name: app_painel_indicador__servico_categoria
+    description: |
+      Indicadores da tela de tipos de serviços do painel: quantidade de serviços por categoria
+      nos últimos 7 dias operacionais completos (Atual) e nos 7 anteriores (Anterior), para
+      a variação entre os períodos. Uma linha por período e categoria, com zero onde não há
+      serviços.
+
+      {{ doc("regra_painel_dia_operacional") }}
+
+      {{ doc("regra_painel_servico_categoria") }}
+
+      Tabela no BigQuery: `app_painel_indicador.servico_categoria`.
+      Contrato com a aplicação `civitas-painel-kpis`: renomear ou remover colunas quebra o painel.
+
+      Atualização: view sobre as tabelas replicadas pelo Airbyte (sincronização a cada 15 min).
+      O período é calculado no momento da consulta.
+
+      Origem: stg_app_civitas__ticket, int_ticket_servico__unificado
+      Publicado por: Nicolas Evilasio
+      Publicado por (email): nicolas.evilasio@prefeitura.rio
+    data_tests:
+      - dbt_expectations.expect_table_row_count_to_equal:
+          arguments:
+            value: 8
+      - dbt_expectations.expect_compound_columns_to_be_unique:
+          arguments:
+            column_list: ['periodo_tipo', 'servico_categoria']
+    columns:
+      - name: periodo_tipo
+        description: "Período: Atual (últimos 7 dias operacionais completos) ou Anterior (os 7 antes do atual)."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Atual', 'Anterior']
+      - name: periodo_inicio_datahora
+        description: "Início do período (07:00 America/Sao_Paulo), inclusivo."
+        data_tests:
+          - not_null
+      - name: periodo_fim_datahora
+        description: "Fim do período (07:00 America/Sao_Paulo), exclusivo."
+        data_tests:
+          - not_null
+      - name: servico_categoria
+        description: "Categoria do serviço, como em int_ticket_servico__unificado."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Imagem', 'Relatório', 'Cerco Eletrônico', 'Outros']
+      - name: servico_quantidade
+        description: "Serviços da categoria em tickets ativos no período (cada serviço conta uma vez)."
+        data_tests:
+          - not_null
