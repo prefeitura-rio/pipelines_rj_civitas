@@ -5,6 +5,17 @@ models:
     description: |
       **Descrição**: Tabela com informações oriundas da PRF sobre veículos. 
       Os dados vêm nas leituras LPR da CIVITAS e são salvos nesta tabela para consulta otimizada por placa.
+
+      **Particionamento**: `hash_placa`, coluna criada por uma função que atribui de forma determinística
+      um inteiro entre 0 e 2999 para cada placa. 
+      A última partição (3000) é reservada para controle de lógica incremental, armazenando o último
+      datahora carregado em cada lote.
+      
+      **Clusterização**: `placa`.
+
+      Para realizar consultas é recomendável usar a seguinte estrutura de filtro:
+      `WHERE hash_placa = ABS(MOD(FARM_FINGERPRINT({placa_buscada}), 3000)) AND placa = {placa_buscada}`
+
       **Frequência de atualização**: A cada hora
       **Origens**: lpr.readings_*
       **Publicado por**: Jorge Mendes
@@ -74,5 +85,5 @@ models:
       - name: datahora_ultima_deteccao
         description: "Timestamp UTC da última detecção desta placa em câmeras CIVITAS"
 
-      - name: max_datahora_lote
-        description: "Timestamp UTC máximo do lote de placas inseridas. Coluna usada para controle de inserção incremental."
+      - name: hash_placa
+        description: "Valor inteiro associado à placa para determinar a qual partição da tabela ela pertence. Função: ABS(MOD(FARM_FINGERPRINT({placa_buscada}), 3000))"
