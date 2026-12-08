@@ -1,0 +1,27 @@
+version: 2
+
+models:
+  - name: cpfs_citados
+    description: |
+      **Descrição**: Tabela que contém CPFs citados em denúncias do Disque Denúncia.
+      A extração é feita utilizando Regex e, portanto, para se certificar da citação, é preciso
+      verificar o relato.
+      **Frequência de atualização**: A cada minuto
+      **Cobertura temporal**: Janeiro de  2019
+      **Publicado por**: Jorge Mendes
+      **Publicado por (email)**: jorge.mendes@prefeitura.rio
+    columns:
+      - name: cpf
+        description: "CPF citado na denúncia"
+
+      - name: id_denuncia
+        description: "ID único da denúncia no banco de dados."
+
+      - name: numero_denuncia
+        description: "Número interno da denúncia gerado pelo sistema."
+
+      - name: data_denuncia
+        description: "Data e hora da denúncia registrada no formato DATETIME GTM-3."
+
+      - name: timestamp_insercao
+        description: "Data e hora de inserção da versão da denúncia utilizada na extração."
