@@ -99,7 +99,7 @@ models:
         description: "É uma câmera que aponta para local interno"
 
       - name: status_codigo
-        description: "Código do status"
+        description: "Código do status. 0 = ONLINE. Demais códigos, indicam algum problema."
 
       - name: status_descricao
         description: "Descrição do status"
