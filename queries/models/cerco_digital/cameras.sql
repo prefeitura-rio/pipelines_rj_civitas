@@ -57,8 +57,8 @@ civitas_streaming_url AS (
     a.sistema_origem,
     a.responsavel,
     FALSE AS camera_interna,
-    a.status_codigo,
-    a.status_descricao
+    b.status_code AS status_codigo,
+    IF(b.status_code = '0', 'ONLINE', b.status_description) AS status_descricao
   FROM civitas_base_cleaned a
   JOIN {{ ref('camera') }} b USING (codigo_camera)
 ),

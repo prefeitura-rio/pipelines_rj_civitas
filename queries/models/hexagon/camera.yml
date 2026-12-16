@@ -16,8 +16,8 @@ models:
       - name: codigo_camera
         description: "Código da câmera"
       - name: status_code
-        description: "Código de status da câmera"
+        description: "Código de status da câmera. Código 0 = ONLINE. Se a câmera ficar mais que dois dias sem enviar dados, passa a ter status 1, como um indicativo de que não está ONLINE."
       - name: status_description
-        description: "Descrição do status da câmera"
+        description: "Descrição do status da câmera. Se a câmera ficar mais que dois dias sem enviar dados, tem esse problema indicado no campo."
       - name: timestamp_insercao
         description: "Timestamp UTC da inserção do registro no banco"
